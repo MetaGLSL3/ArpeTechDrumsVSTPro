@@ -20,7 +20,11 @@ void Envelope::trigger(const EnvelopeSettings& settings, float sampleRate) noexc
     holdSamples = toSamples(settings.holdSeconds, sampleRate);
     decaySamples = std::max(1, toSamples(settings.decaySeconds, sampleRate));
     totalSamples = attackSamples + holdSamples + decaySamples;
-    decayCurve = std::max(settings.curve, minimumCurve);
+    const auto curve = std::max(settings.curve, minimumCurve);
+    floorValue = std::exp(-curve);
+    decayScale = 1.0f / (1.0f - floorValue);
+    decayRatio = std::exp(-static_cast<double>(curve) / static_cast<double>(decaySamples));
+    decayValue = 1.0;
     position = 0;
 }
 
@@ -35,8 +39,8 @@ float Envelope::next() noexcept
     if (index < attackSamples + holdSamples)
         return 1.0f;
 
-    const auto progress = static_cast<float>(index - attackSamples - holdSamples) / static_cast<float>(decaySamples);
-    const auto floorValue = std::exp(-decayCurve);
-    return (std::exp(-decayCurve * progress) - floorValue) / (1.0f - floorValue);
+    const auto value = (static_cast<float>(decayValue) - floorValue) * decayScale;
+    decayValue *= decayRatio;
+    return value;
 }
 }

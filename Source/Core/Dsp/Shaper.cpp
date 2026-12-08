@@ -100,7 +100,7 @@ float BitCrusher::process(float input) noexcept
 {
     if (counter == 0)
         held = std::round(input * levels) / levels;
-    counter = (counter + 1) % period;
+    counter = counter + 1 >= period ? 0 : counter + 1;
     return held;
 }
 

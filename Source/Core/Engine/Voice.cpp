@@ -18,10 +18,51 @@ constexpr float velocityCutoffOctaves = 4.0f;
 constexpr float semitonesPerOctave = 12.0f;
 constexpr float maximumStartFraction = 0.9f;
 
+class LogCoshTail
+{
+public:
+    LogCoshTail() noexcept
+    {
+        for (std::size_t i = 0; i < segments.size(); ++i)
+        {
+            const auto start = static_cast<double>(i) / density;
+            const auto end = static_cast<double>(i + 1) / density;
+            const auto rise = value(end) - value(start);
+            const auto startSlope = slope(start) / density;
+            const auto endSlope = slope(end) / density;
+            segments[i] = {static_cast<float>(value(start)), static_cast<float>(startSlope),
+                           static_cast<float>(3.0 * rise - 2.0 * startSlope - endSlope),
+                           static_cast<float>(startSlope + endSlope - 2.0 * rise)};
+        }
+    }
+
+    float at(float magnitude) const noexcept
+    {
+        const auto scaled = magnitude * static_cast<float>(density);
+        if (!(scaled < static_cast<float>(segments.size())))
+            return 0.0f;
+        const auto index = static_cast<std::size_t>(scaled);
+        const auto fraction = scaled - static_cast<float>(index);
+        const auto& s = segments[index];
+        return ((s[3] * fraction + s[2]) * fraction + s[1]) * fraction + s[0];
+    }
+
+private:
+    static constexpr int density = 32;
+    static constexpr int range = 9;
+
+    static double value(double x) noexcept { return std::log1p(std::exp(-2.0 * x)); }
+    static double slope(double x) noexcept { return -2.0 / (std::exp(2.0 * x) + 1.0); }
+
+    std::array<std::array<float, 4>, density * range> segments{};
+};
+
+const LogCoshTail logCoshTail;
+
 float logCosh(float x) noexcept
 {
     const auto magnitude = std::abs(x);
-    return magnitude + std::log1p(std::exp(-2.0f * magnitude)) - std::numbers::ln2_v<float>;
+    return magnitude + logCoshTail.at(magnitude) - std::numbers::ln2_v<float>;
 }
 
 Dsp::FilterMode filterMode(PadFilter filter) noexcept

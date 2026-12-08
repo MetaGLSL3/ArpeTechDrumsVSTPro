@@ -25,6 +25,9 @@ private:
     int decaySamples{};
     int totalSamples{};
     int position{};
-    float decayCurve{1.0f};
+    double decayValue{1.0};
+    double decayRatio{1.0};
+    float floorValue{};
+    float decayScale{1.0f};
 };
 }

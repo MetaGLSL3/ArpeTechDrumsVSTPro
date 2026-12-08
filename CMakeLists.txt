@@ -32,6 +32,7 @@ list(APPEND ASSET_FILES "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/NOTIC
 
 add_library(ATDCore STATIC ${CORE_SOURCES})
 target_include_directories(ATDCore PUBLIC Source)
+set_target_properties(ATDCore PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)
 
 add_executable(ATDSampleForge Tools/SampleForge/Main.cpp)
 target_link_libraries(ATDSampleForge PRIVATE ATDCore)

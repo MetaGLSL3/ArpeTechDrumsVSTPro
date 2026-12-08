@@ -63,7 +63,7 @@ StereoSample Reverb::process(StereoSample input) noexcept
         auto& line = lines[i];
         const auto source = i % 2 == 0 ? input.left : input.right;
         line.buffer[line.index] = flushDenormal(source + line.gain * (outputs[i] - reflection));
-        line.index = (line.index + 1) % line.buffer.size();
+        line.index = line.index + 1 == line.buffer.size() ? 0 : line.index + 1;
 
         const auto sign = (i / 2) % 2 == 0 ? 1.0f : -1.0f;
         auto& channel = i % 2 == 0 ? result.left : result.right;
