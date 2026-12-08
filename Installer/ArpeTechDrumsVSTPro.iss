@@ -1,14 +1,14 @@
 [Setup]
 AppId={{B7E4C1D9-3A5F-4E28-9C6B-1F0D8A2E7B43}
 AppName=ArpeTechDrumsVST Pro
-AppVersion=1.0.0
+AppVersion=1.0.1
 AppPublisher=Patrick JAILLET - MetaGLSL
 AppCopyright=Copyright (c) 2026 Patrick JAILLET - MetaGLSL
 DefaultDirName={autopf}\MetaGLSL\ArpeTechDrumsVST Pro
 DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
 OutputDir=..\dist
-OutputBaseFilename=ArpeTechDrumsVSTPro-1.0.0-Setup
+OutputBaseFilename=ArpeTechDrumsVSTPro-1.0.1-Setup
 Compression=lzma2
 SolidCompression=yes
 ArchitecturesAllowed=x64compatible

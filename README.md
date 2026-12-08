@@ -52,7 +52,7 @@ A tunnel that reacts to the music.
 
 ## Download and install
 
-1. Download `ArpeTechDrumsVSTPro-1.0.0-Setup.exe` from the [latest release](https://github.com/MetaGLSL3/ArpeTechDrumsVSTPro/releases/latest).
+1. Download `ArpeTechDrumsVSTPro-1.0.1-Setup.exe` from the [latest release](https://github.com/MetaGLSL3/ArpeTechDrumsVSTPro/releases/latest).
 2. Run it and choose the VST3 plug-in, the standalone application or both.
 3. Start the application, or rescan the plug-ins in your DAW.
 
@@ -67,7 +67,7 @@ A tunnel that reacts to the music.
 **Check the download.** In PowerShell, run the command below and compare the result with the SHA-256 published in the release notes.
 
 ```
-Get-FileHash .\ArpeTechDrumsVSTPro-1.0.0-Setup.exe -Algorithm SHA256
+Get-FileHash .\ArpeTechDrumsVSTPro-1.0.1-Setup.exe -Algorithm SHA256
 ```
 
 ## System requirements

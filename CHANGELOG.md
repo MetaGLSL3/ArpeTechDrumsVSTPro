@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.1
 
 - Factory presets of a same style now have clearly different rhythms and bass lines.
 
