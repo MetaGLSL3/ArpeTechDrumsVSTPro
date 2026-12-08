@@ -310,6 +310,11 @@ void AboutPanel::paint(juce::Graphics& graphics)
     drawCaption(graphics, "Version " JucePlugin_VersionString, {40, 240, 340, 20}, juce::Justification::centredLeft);
     drawCaption(graphics, "Copyright (c) 2026 Patrick JAILLET - MetaGLSL", {40, 264, 340, 20},
                 juce::Justification::centredLeft);
+    graphics.drawFittedText("ASIO is a trademark of Steinberg Media Technologies GmbH, registered in Europe and "
+                            "other countries.",
+                            40, 356, 360, 54, juce::Justification::topLeft, 3);
+    graphics.drawFittedText("VST is a registered trademark of Steinberg Media Technologies GmbH.", 40, 416, 360, 40,
+                            juce::Justification::topLeft, 2);
 }
 
 void AboutPanel::resized()

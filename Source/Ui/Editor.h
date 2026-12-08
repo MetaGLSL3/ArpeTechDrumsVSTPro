@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Ui/MidiTools.h"
 #include "Ui/PadEditor.h"
 #include "Ui/PadGrid.h"
 #include "Ui/Pages.h"
@@ -52,6 +53,8 @@ public:
     PadEditor& pads() noexcept { return padEditor; }
     StepView& sequencer() noexcept { return stepView; }
     VisualView& visual() noexcept { return visualView; }
+    MidiMenuButton& midiTools() noexcept { return midiMenu; }
+    MidiExportButton& midiExport() noexcept { return midiDrag; }
 
     void paint(juce::Graphics& graphics) override;
     void resized() override;
@@ -82,6 +85,8 @@ private:
     ParameterControl pattern;
     ParameterControl fill;
     ParameterControl humanize;
+    MidiExportButton midiDrag;
+    MidiMenuButton midiMenu;
     StepView stepView;
     MixerView mixerView;
     EffectsView effectsView;

@@ -524,3 +524,37 @@ TEST_CASE("the song chain is edited from its view", "[editor]")
     remove->onClick();
     REQUIRE(rig.processor->session().sequence->song.length == 1);
 }
+
+TEST_CASE("MIDI out, MIDI learn and MIDI export are reachable from the editor", "[editor]")
+{
+    Rig rig;
+    auto& tools = rig.content().midiTools();
+    REQUIRE_FALSE(rig.processor->session().midiOutput);
+    tools.toggleMidiOutput();
+    REQUIRE(rig.processor->session().midiOutput);
+
+    tools.startLearning();
+    REQUIRE(tools.isWaitingForControl());
+    auto* master = rig.processor->parameters().getParameter("master");
+    master->beginChangeGesture();
+    master->endChangeGesture();
+    REQUIRE_FALSE(tools.isWaitingForControl());
+    REQUIRE(rig.processor->isLearning());
+
+    rig.midi.clear();
+    rig.midi.addEvent(juce::MidiMessage::controllerEvent(1, 21, 0), 0);
+    rig.processor->processBlock(rig.buffer, rig.midi);
+    rig.processor->applyPendingControllers();
+    REQUIRE_FALSE(rig.processor->isLearning());
+    REQUIRE(master->getValue() == 0.0f);
+    REQUIRE(rig.processor->session().controllers[21] == "master");
+
+    const auto file = juce::File::createTempFile(".mid");
+    REQUIRE(rig.content().midiExport().writeMidiFile(file));
+    juce::MidiFile parsed;
+    juce::FileInputStream stream{file};
+    REQUIRE(parsed.readFrom(stream));
+    REQUIRE(parsed.getTimeFormat() == 960);
+    file.deleteFile();
+}
+

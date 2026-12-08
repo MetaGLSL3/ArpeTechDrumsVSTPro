@@ -62,7 +62,8 @@ juce_add_plugin(ArpeTechDrumsVSTPro
     VST3_CATEGORIES Instrument Drum
     NEEDS_CURL FALSE
     NEEDS_WEB_BROWSER FALSE
-    COPY_PLUGIN_AFTER_BUILD FALSE)
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    ICON_BIG "${CMAKE_SOURCE_DIR}/Assets/Icon/icon.png")
 
 target_sources(ArpeTechDrumsVSTPro PRIVATE ${APP_SOURCES})
 
@@ -108,6 +109,7 @@ if(ATD_BUILD_TESTS)
         $<TARGET_PROPERTY:ArpeTechDrumsVSTPro,COMPILE_DEFINITIONS>
         ATD_TEST_CONTENT_DIR="${ATD_CONTENT_DIR}"
         ATD_TEST_PRESET_DIR="${CMAKE_SOURCE_DIR}/Presets"
+        ATD_TEST_INSTALLER_SCRIPT="${CMAKE_SOURCE_DIR}/Installer/ArpeTechDrumsVSTPro.iss"
         ATD_TEST_SNAPSHOT_DIR="${CMAKE_SOURCE_DIR}/build/snapshots")
     if(ATD_SANITIZE_ADDRESS)
         get_filename_component(ATD_COMPILER_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)

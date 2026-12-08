@@ -81,6 +81,8 @@ public:
     bool needsDiscardConfirmation() const { return confirmsDiscard && hasUnsavedChanges(); }
     void learnController(const juce::String& parameter);
     void applyPendingControllers();
+    bool isLearning() const noexcept { return learningParameter.load() >= 0; }
+    void cancelLearning() noexcept { learningParameter = -1; }
     std::vector<std::uint8_t> exportMidi(bool wholeSong) const;
     int activeVoiceCount() const noexcept { return voiceCount.load(); }
     int playingPattern() const noexcept { return shownPattern.load(); }

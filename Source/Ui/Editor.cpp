@@ -22,8 +22,8 @@ int scaled(int reference, float scale)
 }
 
 EditorContent::EditorContent(Processor& owner)
-    : processor(owner), header(owner), padEditor(owner), stepView(owner, history), mixerView(owner),
-      effectsView(owner), songView(owner), browser(owner)
+    : processor(owner), header(owner), padEditor(owner), midiDrag(owner), midiMenu(owner), stepView(owner, history),
+      mixerView(owner), effectsView(owner), songView(owner), browser(owner)
 {
     setFocusContainerType(juce::Component::FocusContainerType::keyboardFocusContainer);
     pattern.bind(owner, parameterId(GlobalParameter::pattern), "Pattern");
@@ -31,7 +31,7 @@ EditorContent::EditorContent(Processor& owner)
     humanize.bind(owner, parameterId(GlobalParameter::humanize), "Humanize");
 
     for (auto* component : std::initializer_list<juce::Component*>{&header, &padGrid, &padEditor, &pattern, &fill,
-                                                                   &humanize})
+                                                                   &humanize, &midiDrag, &midiMenu})
         addAndMakeVisible(component);
     for (auto* component : std::initializer_list<juce::Component*>{&stepView, &mixerView, &effectsView, &songView,
                                                                    &visualView, &browser, &aboutPanel})
@@ -119,7 +119,8 @@ void EditorContent::showPage(Page page)
 {
     currentPage = page;
     const auto instrument = page == Page::instrument;
-    for (auto* component : std::initializer_list<juce::Component*>{&padGrid, &padEditor, &pattern, &fill, &humanize})
+    for (auto* component : std::initializer_list<juce::Component*>{&padGrid, &padEditor, &pattern, &fill, &humanize,
+                                                                   &midiDrag, &midiMenu})
         component->setVisible(instrument);
     for (auto& button : viewButtons)
         button.setVisible(instrument);
@@ -235,6 +236,7 @@ void EditorContent::refresh()
     if (processor.contentRevision() != revision)
         reloadAll();
     header.update(snapshot);
+    midiMenu.refresh();
     padGrid.update(snapshot);
     viewFor(currentView).update(snapshot);
     padEditor.reload();
@@ -314,6 +316,8 @@ void EditorContent::resized()
     pattern.setBounds(600, tabTop + 2, 170, tabHeight - 4);
     fill.setBounds(790, tabTop + 1, 80, tabHeight - 2);
     humanize.setBounds(900, tabTop + 2, 280, tabHeight - 4);
+    midiDrag.setBounds(526, tabTop + 1, 72, tabHeight - 2);
+    midiMenu.setBounds(1192, tabTop + 1, 80, tabHeight - 2);
 
     const juce::Rectangle<int> bottom{0, tabTop + tabHeight, referenceWidth, referenceHeight - tabTop - tabHeight};
     for (int i = 0; i < viewCount; ++i)
