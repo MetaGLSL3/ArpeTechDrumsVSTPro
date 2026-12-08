@@ -87,13 +87,4 @@ private:
     juce::TextButton up;
     juce::TextButton down;
 };
-
-class VisualView final : public View
-{
-public:
-    void paint(juce::Graphics& graphics) override;
-
-private:
-    juce::SharedResourcePointer<Resources> resources;
-};
 }

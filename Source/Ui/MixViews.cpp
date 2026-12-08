@@ -325,11 +325,4 @@ void SongView::resized()
     place(up);
     place(down);
 }
-
-void VisualView::paint(juce::Graphics& graphics)
-{
-    drawPanel(graphics, getLocalBounds(), *resources, Theme::Surface::dark, false);
-    drawCaption(graphics, "Visual engine unavailable", getLocalBounds(), juce::Justification::centred,
-                Theme::steelLight);
-}
 }

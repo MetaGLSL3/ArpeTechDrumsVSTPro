@@ -4,6 +4,7 @@
 #include "Ui/PadGrid.h"
 #include "Ui/Pages.h"
 #include "Ui/StepView.h"
+#include "Visual/VisualView.h"
 
 #include <optional>
 
@@ -47,6 +48,7 @@ public:
 
     PadEditor& pads() noexcept { return padEditor; }
     StepView& sequencer() noexcept { return stepView; }
+    VisualView& visual() noexcept { return visualView; }
 
     void paint(juce::Graphics& graphics) override;
     void resized() override;

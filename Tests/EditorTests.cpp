@@ -400,6 +400,117 @@ TEST_CASE("pads can be copied, pasted, reset and locked", "[editor]")
             sub->rootNote + juce::roundToInt(rig.value("p05_tune")));
 }
 
+TEST_CASE("the visual feed follows pad hits without driving them", "[visual]")
+{
+    VisualFeed feed;
+    UiSnapshot snapshot;
+    auto frame = feed.next(snapshot, 0.033f);
+    REQUIRE((frame.kick == 0.0f && frame.hat == 0.0f));
+
+    snapshot.playing = true;
+    snapshot.quarters = 2.0;
+    snapshot.padHits[0] = 1;
+    snapshot.padHits[6] = 1;
+    frame = feed.next(snapshot, 0.033f);
+    REQUIRE(frame.kick == 1.0f);
+    REQUIRE(frame.hat == 1.0f);
+    REQUIRE(frame.groups[static_cast<std::size_t>(Theme::seriesIndexForPad(0))] == 1.0f);
+    REQUIRE(frame.groups[static_cast<std::size_t>(Theme::seriesIndexForPad(14))] == 0.0f);
+
+    const auto travelled = frame.travel;
+    snapshot.quarters = 2.5;
+    frame = feed.next(snapshot, 0.033f);
+    REQUIRE(frame.kick < 1.0f);
+    REQUIRE(std::abs(frame.travel - travelled - 0.5f) < 0.001f);
+}
+
+TEST_CASE("the visual view creates nothing until shown and falls back", "[visual]")
+{
+    Rig rig;
+    auto& view = rig.content().visual();
+    REQUIRE(view.canvasIfShown() == nullptr);
+    rig.content().showView(BottomView::visual);
+    REQUIRE(view.canvasIfShown() != nullptr);
+    rig.content().showPage(Page::browser);
+    REQUIRE(view.canvasIfShown() == nullptr);
+    rig.content().showPage(Page::instrument);
+    REQUIRE(view.canvasIfShown() != nullptr);
+
+    view.reportUnavailable();
+    REQUIRE(view.isUnavailable());
+    REQUIRE(view.canvasIfShown() == nullptr);
+    rig.content().showView(BottomView::steps);
+    rig.content().showView(BottomView::visual);
+    REQUIRE(view.canvasIfShown() == nullptr);
+    snapshot(*rig.editor, "editor_visual_unavailable");
+}
+
+TEST_CASE("the visual view opens and closes 100 times on screen", "[visual]")
+{
+    Rig rig;
+    rig.editor->setTopLeftPosition(40, 40);
+    rig.editor->addToDesktop(juce::ComponentPeer::windowIsTemporary);
+    rig.editor->setVisible(true);
+
+    for (int i = 0; i < 100; ++i)
+    {
+        rig.content().showView(BottomView::visual);
+        REQUIRE(rig.content().visual().canvasIfShown() != nullptr);
+        rig.content().refresh();
+        if (i % 10 == 0)
+            juce::Thread::sleep(30);
+        rig.content().showView(BottomView::steps);
+        REQUIRE(rig.content().visual().canvasIfShown() == nullptr);
+    }
+
+    rig.content().showView(BottomView::visual);
+    auto* canvas = rig.content().visual().canvasIfShown();
+    for (int i = 0; i < 100 && canvas->state() == VisualState::waiting; ++i)
+        juce::Thread::sleep(30);
+
+    if (canvas->state() != VisualState::rendering)
+    {
+        WARN("OpenGL rendering is not available on this machine");
+        return;
+    }
+
+    UiSnapshot snapshotWithHits;
+    snapshotWithHits.padHits.fill(1);
+    snapshotWithHits.rms.fill(0.4f);
+    VisualFeed feed;
+    const auto frame = feed.next(snapshotWithHits, 0.033f);
+    const auto scale = canvas->openGL().getRenderingScale();
+    const auto width = juce::roundToInt(scale * canvas->getWidth());
+    const auto height = juce::roundToInt(scale * canvas->getHeight());
+    std::vector<std::uint8_t> pixels(static_cast<std::size_t>(width * height * 4));
+    canvas->openGL().executeOnGLThread(
+        [&](juce::OpenGLContext&)
+        {
+            canvas->painter().push(frame);
+            canvas->painter().renderOpenGL();
+            juce::gl::glReadPixels(0, 0, width, height, juce::gl::GL_RGBA, juce::gl::GL_UNSIGNED_BYTE,
+                                   pixels.data());
+        },
+        true);
+
+    juce::Image image{juce::Image::RGB, width, height, true};
+    std::set<juce::uint32> colours;
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x)
+        {
+            const auto* pixel = pixels.data() + static_cast<std::size_t>((height - 1 - y) * width + x) * 4;
+            const juce::Colour colour{pixel[0], pixel[1], pixel[2]};
+            image.setPixelAt(x, y, colour);
+            if (x % 8 == 0 && y % 8 == 0)
+                colours.insert(colour.getARGB());
+        }
+    const auto file = juce::File{ATD_TEST_SNAPSHOT_DIR}.getChildFile("visual_tunnel.png");
+    file.deleteFile();
+    juce::FileOutputStream stream{file};
+    REQUIRE(juce::PNGImageFormat{}.writeImageToStream(image, stream));
+    REQUIRE(colours.size() > 100);
+}
+
 TEST_CASE("the song chain is edited from its view", "[editor]")
 {
     Rig rig;
