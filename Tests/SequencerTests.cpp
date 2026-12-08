@@ -276,6 +276,21 @@ TEST_CASE("pattern change waits for the quantize point", "[sequencer]")
     }
 }
 
+TEST_CASE("current pattern follows what is heard", "[sequencer]")
+{
+    Rig rig;
+    rig.fill(0, 0, {0});
+    rig.run(1000);
+    rig.sequencer.queuePattern(1, rig.clock.quarters(), Quantize::bar);
+    rig.run(94000);
+    REQUIRE(rig.sequencer.currentPattern() == 0);
+    rig.run(2000);
+    REQUIRE(rig.sequencer.currentPattern() == 1);
+    rig.sequencer.queuePattern(2, rig.clock.quarters(), Quantize::bar);
+    rig.fill(0, 5, {0});
+    REQUIRE(samplesOf(rig.run(20000), 5).empty());
+}
+
 TEST_CASE("song mode chains patterns and loops", "[sequencer]")
 {
     Rig rig;

@@ -96,12 +96,21 @@ Position locate(const Track& track, std::int64_t index, std::uint64_t seed, int 
 void Sequencer::selectPattern(int index) noexcept
 {
     current = std::clamp(index, 0, patternCount - 1);
+    audible = current;
     queued = -1;
+}
+
+void Sequencer::commitQueued() noexcept
+{
+    if (queued >= 0)
+        selectPattern(queued);
 }
 
 void Sequencer::queuePattern(int index, double nowQuarters, Quantize quantize) noexcept
 {
     const auto grid = quantize == Quantize::step ? 0.25 : quantize == Quantize::beat ? 1.0 : 4.0;
+    if (queued >= 0 && nowQuarters >= switchQuarters)
+        commitQueued();
     queued = std::clamp(index, 0, patternCount - 1);
     switchQuarters = std::ceil(nowQuarters / grid - gridTolerance) * grid;
 }
@@ -224,6 +233,8 @@ int Sequencer::process(const Bank& bank, const Song& song, const Clock& clock, i
         if (queued >= 0)
             generate(bank[static_cast<std::size_t>(queued)], {queued, 0.0, switchQuarters, forever}, window, output,
                      count);
+        const auto reached = static_cast<double>(window.last) / window.samplesPerQuarter > switchQuarters;
+        audible = queued >= 0 && reached ? queued : current;
     }
 
     std::sort(output.begin(), output.begin() + count, [](const Event& first, const Event& second)

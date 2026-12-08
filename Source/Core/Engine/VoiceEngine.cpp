@@ -37,6 +37,13 @@ void VoiceEngine::releaseAll() noexcept
             voice.fadeOut(samplesFor(chokeFadeSeconds));
 }
 
+void VoiceEngine::releasePad(int pad) noexcept
+{
+    for (auto& voice : voices)
+        if (voice.isActive() && voice.pad() == pad)
+            voice.fadeOut(samplesFor(chokeFadeSeconds));
+}
+
 void VoiceEngine::reset() noexcept
 {
     for (auto& voice : voices)

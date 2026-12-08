@@ -39,7 +39,8 @@ public:
     void setSongMode(bool enabled) noexcept { songMode = enabled; }
     void selectPattern(int index) noexcept;
     void queuePattern(int index, double nowQuarters, Quantize quantize) noexcept;
-    int currentPattern() const noexcept { return current; }
+    void commitQueued() noexcept;
+    int currentPattern() const noexcept { return audible; }
     int queuedPattern() const noexcept { return queued; }
 
     int process(const Bank& bank, const Song& song, const Clock& clock, int sampleCount,
@@ -71,6 +72,7 @@ private:
     bool songMode{};
     int current{};
     int queued{-1};
+    int audible{};
     double switchQuarters{};
 };
 }

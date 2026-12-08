@@ -31,11 +31,13 @@ void Clock::setPosition(double position) noexcept
     sample = std::llround(position * samplesPerQuarter());
 }
 
-void Clock::followHost(double position, double beatsPerMinute) noexcept
+bool Clock::followHost(double position, double beatsPerMinute) noexcept
 {
     tempo = std::clamp(beatsPerMinute, slowestHostTempo, fastestHostTempo);
     const auto target = std::llround(position * samplesPerQuarter());
-    if (std::llabs(target - sample) > continuityTolerance)
-        sample = target;
+    if (std::llabs(target - sample) <= continuityTolerance)
+        return false;
+    sample = target;
+    return true;
 }
 }

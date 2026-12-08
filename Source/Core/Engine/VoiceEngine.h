@@ -34,6 +34,7 @@ public:
     void setPad(int pad, const PadSettings& settings) noexcept;
     void process(std::span<const TriggerEvent> events, const PadBuffers& outputs, int sampleCount) noexcept;
     void releaseAll() noexcept;
+    void releasePad(int pad) noexcept;
     void reset() noexcept;
     int activeVoiceCount() const noexcept;
     bool isPadSounding(int pad) const noexcept;

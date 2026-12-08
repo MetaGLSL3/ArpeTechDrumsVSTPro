@@ -13,7 +13,7 @@ public:
     void prepare(double newSampleRate) noexcept;
     void setTempo(double beatsPerMinute) noexcept;
     void setPosition(double quarters) noexcept;
-    void followHost(double quarters, double beatsPerMinute) noexcept;
+    bool followHost(double quarters, double beatsPerMinute) noexcept;
     void advance(int samples) noexcept { sample += samples; }
 
     std::int64_t samplePosition() const noexcept { return sample; }
