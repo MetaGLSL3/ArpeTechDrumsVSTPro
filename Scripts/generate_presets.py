@@ -1,5 +1,6 @@
 import json
 import pathlib
+import random
 import re
 import shutil
 import sys
@@ -45,6 +46,8 @@ GLOBAL_RANGES = {
 
 SYMBOLS = {"x": (100, 1, False), "X": (120, 1, True), "o": (64, 1, False),
            "r": (92, 2, False), "t": (92, 3, False), "R": (88, 4, False)}
+
+PITCH_LOCK = 1
 
 SONG = [[0, 4], [1, 4], [0, 4], [2, 1], [3, 2], [1, 4]]
 
@@ -329,7 +332,7 @@ def parameters(table, preset):
         if pad == SUB:
             settings["tune"] = float(root_note(table["kicks"][preset], KICK_NOTE_SPAN)
                                      - root_note(table["subs"][preset], SUB_NOTE_SPAN))
-            settings["decay"] = 140.0 if table["lanes"][SUB] == [ROLLING_SUB] else 420.0
+            settings["decay"] = 140.0 if is_rolling(table) else 420.0
         for name, value in settings.items():
             result[f"p{pad + 1:02d}_{name}"] = checked(name, value, PAD_RANGES)
     return result
@@ -354,21 +357,112 @@ def rotate(text, amount):
     return text[-amount:] + text[:-amount] if amount else text
 
 
+FEELS = {
+    "driving": ["Peak Time", "Hard Techno", "Hypnotic", "Schranz", "Tech Trance", "Hard Trance"],
+    "deep": ["Melodic Techno", "Minimal", "Dub Techno"],
+    "broken": ["Industrial", "Acid Techno", "Detroit"],
+    "anthem": ["Uplifting", "Progressive", "Vocal Trance", "Classic Trance"],
+    "psy": ["Psytrance", "Full-On", "Goa", "Dark Psy"],
+}
+
+KICKS = {
+    "driving": [FOUR, "X...x...x...x.o.", "X...x...x..ox...", "X...x...x...x..r", "X..ox...x...x...",
+                "X...x.o.x...x..."],
+    "deep": [FOUR, "X...x...x...x..o", "X...x..ox...x...", "X...x...x.o.x...", "X...x...x...x.o."],
+    "broken": [FOUR, "X..xx...x...x...", "X...x...x..xx.o.", "X.....x.x...x..o", "X...x.x.....x...",
+               "X..x..x.x...x..."],
+    "anthem": [FOUR, "X...x...x...x..o", "X...x...x...x.o.", "X...x...x...x..r", "X...x...x...r..."],
+    "psy": [FOUR, "X...x...x...x..r", "X...x...x...r...", "X...x...r...x...", "X...r...x...x..."],
+}
+
+SUBS = {
+    "driving": [OFFBEAT_SUB, GALLOP_SUB, "..x...xx..x...xx", "..xx..x...xx..x.", HELD_SUB, "...x..x....x..x."],
+    "deep": [HELD_SUB, OFFBEAT_SUB, "..x..x....x.....", "..x.......x..x..", "......x....x..x.", "..x...x.....x..."],
+    "broken": ["..xx.x..x.xx..x.", "x.x..xx...x.x.x.", "...x..x..xx...x.", ".xx...x..x..xx..", "..x..x.xx..x..x.",
+               "x..x...x..x...x."],
+    "anthem": [OFFBEAT_SUB, GALLOP_SUB, "..x..x....x..x..", "..x...x...x...xx", ".xx...x..xx...x.",
+               "..x..xx...x..xx."],
+    "psy": [ROLLING_SUB, ".oxx.oxx.oxx.oxx", ".xox.xox.xox.xox", ".xxo.xxo.xxo.xxo", ".xxx.xxx.xxx.xxr",
+            ".oox.oox.oox.oox"],
+}
+
+PITCH_LINES = [
+    [0],
+    [0, 0, 0, 0, 0, 0, 0, 12],
+    [0, 0, 0, 0, 0, 0, 3, 5],
+    [0, 12, 0, 0, 12, 0, 0, 7],
+    [0, 0, 0, 0, -2, -2, -2, -2],
+    [0, 0, 7, 0, 0, 10, 0, 12],
+]
+
+HATS = {
+    "driving": [SIXTEENTHS, EIGHTHS, "xx.xxx.xxx.xxx.x", "ooxoooxoooxoooxo", "o.x.o.x.o.x.o.xx", "x.ox.ox.ox.ox.o."],
+    "deep": [EIGHTHS, SPARSE, SHUFFLED, "..o...o...o...oo", "o..o..o.o..o..o.", "..x..o....x..o.."],
+    "broken": [SHUFFLED, SIXTEENTHS, "x.ox.ox.ox.ox.o.", "xx.o.xx.o.xx.o.x", "o.xo..xoo.xo..xo", EIGHTHS],
+    "anthem": [SIXTEENTHS, EIGHTHS, "o.x.o.x.o.x.o.xx", "ooxoooxoooxoooxo", "oox.oox.oox.oox.", SHUFFLED],
+    "psy": [EIGHTHS, SIXTEENTHS, SHUFFLED, "o.xoo.xoo.xoo.xo", "ooxoooxoooxoooxt", SPARSE],
+}
+
+OPEN_HATS = [OFFBEAT, "..x...x...x...xx", "..x..ox...x..ox.", "..x...xo..x...x.", "o.x...x.o.x...x.",
+             "..x...x...x..xx."]
+
+RIMS = ["...x......x.....", "......x.......x.", "..x....x....x...", "x.....x...x.....", ".......x.....x.x",
+        "...x..x....x....", ".x.......x....o."]
+
+CLAPS = [BACKBEAT, "....x.......x..o", "....x.......x.o.", "....x..o....x...", "....x.......x..x",
+         "....x....o..x..."]
+
+PERCS = ["...x.......x....", "......x......x..", "..x....x.x....x.", "x..x..x..x..x...", ".x....x....x....",
+         ".........x......", "...o..x...o..x..", "x.......o.....o.", "..........x....t", "....x..x.......x",
+         ".x.....x...x....", "..o.....o..x..o.", "x...x..x......x.", ".....o....x..o.."]
+
+TOMS = ["................", "..............oo", "......o......o..", "..........o..o..", "...........o.o.o",
+        ".......o.......o"]
+
+RIDES = ["................", OFFBEAT, "x...x...x...x...", "................", "..x.x.x...x.x.x."]
+
+
+def feel_of(table):
+    return next(name for name, styles in FEELS.items() if table["name"] in styles)
+
+
+def draw(table, lane, options, preset):
+    order = list(dict.fromkeys(options))
+    generator = random.Random(f"{table['name']}/{lane}")
+    for index in range(len(order) - 1, 0, -1):
+        other = int(generator.random() * (index + 1))
+        order[index], order[other] = order[other], order[index]
+    return order[preset % len(order)]
+
+
+def is_rolling(table):
+    return table["lanes"][SUB] == [ROLLING_SUB]
+
+
 def main_lanes(table, preset):
-    result = {KICK: FOUR, OPEN_HAT: OFFBEAT}
-    for pad, options in table["lanes"].items():
-        text = options[preset % len(options)]
-        if pad in (PERC_1, PERC_2, PERC_3):
-            text = rotate(text, (preset // 2) * 2)
-        result[pad] = text
+    feel = feel_of(table)
+    own = table["lanes"]
+    result = {
+        KICK: draw(table, "kick", KICKS[feel], preset),
+        SUB: draw(table, "sub", SUBS["psy" if is_rolling(table) else feel if feel != "psy" else "anthem"], preset),
+        CLOSED_HAT: draw(table, "hat", HATS[feel], preset),
+        OPEN_HAT: draw(table, "open", OPEN_HATS, preset),
+        RIM: draw(table, "rim", list(own[RIM]) + RIMS, preset),
+        CLAP: draw(table, "clap", list(own[CLAP]) + (CLAPS if own[CLAP][0] == BACKBEAT else []), preset),
+        SNARE: own[SNARE][preset % len(own[SNARE])],
+        LOW_TOM: draw(table, "tom", list(own[LOW_TOM]) + TOMS, preset),
+        RIDE: draw(table, "ride", list(own[RIDE]) + RIDES, preset),
+    }
+    percs = list(own[PERC_1]) + list(own[PERC_2]) + list(own[PERC_3]) + PERCS
+    for offset, pad in enumerate((PERC_1, PERC_2, PERC_3)):
+        result[pad] = draw(table, "perc", percs, preset * 3 + offset)
     return result
 
 
 def variation_lanes(table, preset):
     result = main_lanes(table, preset)
-    result[KICK] = FOUR[:14] + ("o." if preset % 2 == 0 else ".o")
-    options = table["lanes"][CLOSED_HAT]
-    result[CLOSED_HAT] = options[(preset + 1) % len(options)]
+    result[KICK] = result[KICK][:14] + ("o." if preset % 2 == 0 else ".o")
+    result[CLOSED_HAT] = draw(table, "hat", HATS[feel_of(table)], preset + 1)
     result[PERC_2] = rotate(result[PERC_2], 3)
     result[HIGH_TOM] = "...........o..o." if preset % 2 == 0 else "..............oo"
     return result
@@ -379,11 +473,11 @@ def build_lanes(table, preset):
     rolls = ["x...x...x...x...x.x.x.x.xxxxrrRR", "....x.......x...x.x.x.x.rrrrRRRR",
              "x.......x...x...x.x.xxxxxxrrttRR"]
     return {
-        KICK: FOUR + FOUR[:12] + "....",
+        KICK: main[KICK] + main[KICK][:12] + "....",
         SNARE: rolls[preset % len(rolls)],
         SUB: main[SUB] * 2,
         CLOSED_HAT: main[CLOSED_HAT] + SIXTEENTHS,
-        OPEN_HAT: OFFBEAT + OFFBEAT,
+        OPEN_HAT: main[OPEN_HAT] * 2,
         PERC_1: main[PERC_1] * 2,
         FX_1: "x" + "." * 31,
     }
@@ -403,12 +497,23 @@ def break_lanes(table, preset):
     }
 
 
+def add_pitch_line(content, line):
+    steps = next((entry["steps"] for entry in content if entry["index"] == SUB), [])
+    for position, step in enumerate(steps):
+        pitch = line[position % len(line)]
+        if pitch:
+            step[8] = PITCH_LOCK
+            step[9] = float(pitch)
+
+
 def patterns(table, preset):
     builders = [main_lanes, variation_lanes, build_lanes, break_lanes]
+    line = draw(table, "pitch", [tuple(notes) for notes in PITCH_LINES], preset)
     result = []
     for index, builder in enumerate(builders):
         content = builder(table, preset)
         tracks = [track(pad, content[pad]) for pad in sorted(content) if set(content[pad]) != {"."}]
+        add_pitch_line(tracks, line)
         result.append({"index": index, "tracks": tracks})
     return result
 

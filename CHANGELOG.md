@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Factory presets of a same style now have clearly different rhythms and bass lines.
+
 ## 1.0.0
 
 First release, for Windows x64.

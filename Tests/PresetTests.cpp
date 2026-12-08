@@ -280,3 +280,39 @@ TEST_CASE("presets can be browsed, saved and marked as favourites", "[presets]")
     REQUIRE(rig.value("tempo") == 138.0f);
     REQUIRE(rig.value("hostsync") == 0.0f);
 }
+
+TEST_CASE("presets of one style have clearly different rhythms", "[presets]")
+{
+    constexpr int minimumTracks = 5;
+    constexpr int minimumSteps = 20;
+    Rig rig;
+    std::map<juce::String, std::vector<std::unique_ptr<Sequencer::Bank>>> banks;
+    for (int index = 0; index < static_cast<int>(rig.manager->presets().size()); ++index)
+    {
+        REQUIRE(rig.manager->load(index));
+        banks[rig.manager->presets()[static_cast<std::size_t>(index)].category].push_back(
+            std::make_unique<Sequencer::Bank>(rig.processor->session().sequence->bank));
+    }
+
+    for (const auto& [style, group] : banks)
+        for (std::size_t first = 0; first < group.size(); ++first)
+            for (std::size_t second = first + 1; second < group.size(); ++second)
+            {
+                auto tracks = 0;
+                auto steps = 0;
+                for (std::size_t track = 0; track < (*group[first])[0].tracks.size(); ++track)
+                {
+                    const auto& left = (*group[first])[0].tracks[track].steps;
+                    const auto& right = (*group[second])[0].tracks[track].steps;
+                    auto changed = 0;
+                    for (std::size_t step = 0; step < 16; ++step)
+                        changed += left[step].on != right[step].on ? 1 : 0;
+                    steps += changed;
+                    tracks += changed > 0 ? 1 : 0;
+                }
+                INFO(style << " " << first << " " << second);
+                REQUIRE(tracks >= minimumTracks);
+                REQUIRE(steps >= minimumSteps);
+            }
+}
+
