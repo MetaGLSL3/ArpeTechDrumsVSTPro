@@ -37,6 +37,7 @@ struct Session
     bool midiOutput{};
     int quantize{2};
     double interfaceScale{1.0};
+    std::uint32_t lockedPads{};
 };
 
 using ParameterFilter = std::function<bool(const juce::String&)>;

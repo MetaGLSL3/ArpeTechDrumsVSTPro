@@ -12,6 +12,8 @@
 
 namespace ATD
 {
+class PresetManager;
+
 class Processor final : public juce::AudioProcessor, private juce::Timer
 {
 public:
@@ -48,6 +50,13 @@ public:
     const Session& session() const noexcept { return model; }
 
     bool loadPreset(const juce::String& json, PresetScope scope);
+    PresetManager& presets();
+    void usePresetDirectories(const juce::File& factory, const juce::File& user);
+    void setKit(const PadSources& pads);
+    void setPadLock(int pad, bool locked) noexcept;
+    void setInterfaceScale(double scale) noexcept { model.interfaceScale = scale; }
+    bool isPlayRequested() const noexcept { return playRequested.load(); }
+    std::uint32_t contentRevision() const noexcept { return revision.load(); }
     void setPattern(int index, const Sequencer::Pattern& pattern);
     void setSong(const Sequencer::Song& song);
     void edit(const EditCommand& command);
@@ -100,6 +109,8 @@ private:
     SampleLibrary samples;
     Mailbox<SequenceData> sequences;
     CommandQueue commands;
+    std::unique_ptr<PresetManager> presetManager;
+    std::atomic<std::uint32_t> revision{0};
     std::deque<EditCommand> unsentEdits;
     std::uint32_t generation{};
     TripleBuffer<UiSnapshot> snapshots;

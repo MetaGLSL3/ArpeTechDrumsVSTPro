@@ -36,6 +36,7 @@ public:
     juce::StringArray categories() const;
     std::vector<int> find(const PresetQuery& query) const;
     int currentIndex() const noexcept { return current; }
+    std::vector<PadSources> kitsOfCategory(const juce::String& category) const;
 
     bool load(int index, PresetScope scope = PresetScope::everything);
     bool loadNext(int direction);

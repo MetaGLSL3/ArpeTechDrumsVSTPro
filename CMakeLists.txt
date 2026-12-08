@@ -28,6 +28,7 @@ FetchContent_MakeAvailable(juce)
 file(GLOB_RECURSE CORE_SOURCES CONFIGURE_DEPENDS Source/Core/*.cpp)
 file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS Source/Plugin/*.cpp Source/Ui/*.cpp Source/Visual/*.cpp)
 file(GLOB ASSET_FILES CONFIGURE_DEPENDS Assets/Png/*.png Assets/Svg/*.svg Assets/Shaders/*.vert Assets/Shaders/*.frag)
+list(APPEND ASSET_FILES "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/NOTICE")
 
 add_library(ATDCore STATIC ${CORE_SOURCES})
 target_include_directories(ATDCore PUBLIC Source)

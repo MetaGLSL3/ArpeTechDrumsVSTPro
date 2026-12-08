@@ -1,6 +1,7 @@
 #include "Plugin/Processor.h"
 
 #include "Core/Sequencer/MidiExport.h"
+#include "Plugin/PresetManager.h"
 #include "Ui/Editor.h"
 
 #include <algorithm>
@@ -596,6 +597,7 @@ void Processor::setStateInformation(const void* data, int sizeInBytes)
     publishControllers();
     publishSequence();
     samples.request(model.pads);
+    ++revision;
 }
 
 bool Processor::loadPreset(const juce::String& json, PresetScope scope)
@@ -615,7 +617,34 @@ bool Processor::loadPreset(const juce::String& json, PresetScope scope)
         model.sequence = std::move(loaded.sequence);
         publishSequence();
     }
+    ++revision;
     return true;
+}
+
+PresetManager& Processor::presets()
+{
+    if (presetManager == nullptr)
+        usePresetDirectories(PresetManager::defaultFactoryDirectory(), PresetManager::defaultUserDirectory());
+    return *presetManager;
+}
+
+void Processor::usePresetDirectories(const juce::File& factory, const juce::File& user)
+{
+    presetManager = std::make_unique<PresetManager>(*this, factory, user);
+}
+
+void Processor::setKit(const PadSources& pads)
+{
+    model.pads = pads;
+    samples.request(model.pads);
+}
+
+void Processor::setPadLock(int pad, bool locked) noexcept
+{
+    if (pad < 0 || pad >= Engine::padCount)
+        return;
+    const auto bit = 1U << static_cast<unsigned>(pad);
+    model.lockedPads = locked ? model.lockedPads | bit : model.lockedPads & ~bit;
 }
 
 juce::AudioProcessorEditor* Processor::createEditor()

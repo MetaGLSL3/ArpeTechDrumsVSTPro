@@ -123,6 +123,25 @@ std::vector<int> PresetManager::find(const PresetQuery& query) const
     return result;
 }
 
+std::vector<PadSources> PresetManager::kitsOfCategory(const juce::String& category) const
+{
+    std::vector<PadSources> kits;
+    for (const auto& entry : entries)
+    {
+        if (!entry.factory || entry.category != category)
+            continue;
+        const auto root = juce::JSON::parse(entry.file.loadFileAsString());
+        const auto* pads = root["pads"].getArray();
+        if (pads == nullptr)
+            continue;
+        PadSources kit;
+        for (int pad = 0; pad < juce::jmin(pads->size(), Engine::padCount); ++pad)
+            kit[static_cast<std::size_t>(pad)][0].sample = pads->getReference(pad)[0]["sample"].toString();
+        kits.push_back(std::move(kit));
+    }
+    return kits;
+}
+
 bool PresetManager::load(int index, PresetScope scope)
 {
     if (!isValidIndex(index))
@@ -161,7 +180,7 @@ bool PresetManager::save(const juce::String& name, const juce::String& category,
     auto* object = root.getDynamicObject();
     if (object == nullptr)
         return false;
-    for (const auto* local : {"midiOutput", "quantize", "interfaceScale", "controllers"})
+    for (const auto* local : {"midiOutput", "quantize", "interfaceScale", "controllers", "lockedPads"})
         object->removeProperty(local);
     object->setProperty("name", name.trim());
     object->setProperty("category", category.isEmpty() ? juce::String(userCategory) : category);

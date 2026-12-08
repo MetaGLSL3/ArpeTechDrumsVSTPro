@@ -255,6 +255,7 @@ juce::String sessionToJson(const Session& session, const juce::AudioProcessorVal
                     {"midiOutput", session.midiOutput},
                     {"quantize", session.quantize},
                     {"interfaceScale", session.interfaceScale},
+                    {"lockedPads", static_cast<int>(session.lockedPads)},
                     {"parameters", parametersToVar(parameters)},
                     {"pads", padsToVar(session.pads)},
                     {"patterns", patternsToVar(session.sequence->bank)},
@@ -290,6 +291,7 @@ bool sessionFromJson(const juce::String& json, Session& session, juce::AudioProc
     session.midiOutput = finite(root["midiOutput"], 0.0) != 0.0;
     session.quantize = boundedInt(root["quantize"], 0, 2, 2);
     session.interfaceScale = boundedFloat(root["interfaceScale"], 0.75f, 2.0f, 1.0f);
+    session.lockedPads = static_cast<std::uint32_t>(boundedInt(root["lockedPads"], 0, 0xFFFF, 0));
     padsFromVar(root["pads"], session.pads);
     patternsFromVar(root["patterns"], session.sequence->bank);
 
