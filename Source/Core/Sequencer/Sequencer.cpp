@@ -211,6 +211,50 @@ void Sequencer::generateSong(const Bank& bank, const Song& song, const Window& w
     }
 }
 
+int Sequencer::playhead(const Bank& bank, const Song& song, double quarters,
+                        std::array<int, trackCount>& steps) const noexcept
+{
+    auto index = audible;
+    auto local = std::max(quarters, 0.0);
+
+    if (songMode)
+    {
+        const auto entries = std::clamp(song.length, 0, songCapacity);
+        const auto patternOf = [&song](int entry)
+        { return std::clamp(song.entries[static_cast<std::size_t>(entry)].pattern, 0, patternCount - 1); };
+        const auto durationOf = [&](int entry)
+        {
+            return patternQuarters(bank[static_cast<std::size_t>(patternOf(entry))]) *
+                   std::clamp(song.entries[static_cast<std::size_t>(entry)].repeats, 1, maximumRepeats);
+        };
+        auto total = 0.0;
+        for (int entry = 0; entry < entries; ++entry)
+            total += durationOf(entry);
+        if (total <= 0.0)
+        {
+            steps.fill(-1);
+            return index;
+        }
+        local = std::fmod(local, total);
+        for (int entry = 0; entry < entries; ++entry)
+        {
+            index = patternOf(entry);
+            if (local < durationOf(entry))
+                break;
+            local -= durationOf(entry);
+        }
+    }
+
+    const auto& pattern = bank[static_cast<std::size_t>(index)];
+    for (int number = 0; number < trackCount; ++number)
+    {
+        const auto& track = pattern.tracks[static_cast<std::size_t>(number)];
+        const auto position = static_cast<std::int64_t>(std::floor(local / stepQuarters(track.rate)));
+        steps[static_cast<std::size_t>(number)] = locate(track, position, settings.seed, index, number).step;
+    }
+    return index;
+}
+
 int Sequencer::process(const Bank& bank, const Song& song, const Clock& clock, int sampleCount,
                        std::span<Event> output) noexcept
 {

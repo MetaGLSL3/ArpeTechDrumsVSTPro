@@ -2,8 +2,13 @@
 
 #include "Core/Engine/Mixer.h"
 #include "Core/Sequencer/Sequencer.h"
+#include "Plugin/EditCommand.h"
 #include "Plugin/Parameters.h"
 #include "Plugin/Session.h"
+#include "Plugin/TripleBuffer.h"
+#include "Plugin/UiSnapshot.h"
+
+#include <deque>
 
 namespace ATD
 {
@@ -44,6 +49,10 @@ public:
 
     void setPattern(int index, const Sequencer::Pattern& pattern);
     void setSong(const Sequencer::Song& song);
+    void edit(const EditCommand& command);
+    bool previewPad(int pad, float velocity) noexcept;
+    bool flushEdits() noexcept;
+    bool readSnapshot(UiSnapshot& snapshot) noexcept { return snapshots.read(snapshot); }
     void setPadSample(int pad, int layer, const LayerSource& source);
     void setMidiOutput(bool enabled);
     void setPlaying(bool shouldPlay) noexcept { playRequested = shouldPlay; }
@@ -71,12 +80,14 @@ private:
     void publishSequence();
     void publishControllers();
     void receiveContent(int sampleCount) noexcept;
+    std::size_t receiveEdits() noexcept;
+    void publishSnapshot(const juce::AudioBuffer<float>& buffer, juce::int64 startTicks) noexcept;
     void updateEngine() noexcept;
     void updateTransport() noexcept;
     void changePattern(int index) noexcept;
-    void processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& input, int start,
-                      int count) noexcept;
-    std::size_t gatherEvents(const juce::MidiBuffer& input, int start, int count) noexcept;
+    void processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& input, int start, int count,
+                      std::size_t previews) noexcept;
+    std::size_t gatherEvents(const juce::MidiBuffer& input, int start, int count, std::size_t total) noexcept;
     void handleController(int controller, int value) noexcept;
     void sendNotes(int sequenced, int start, int count) noexcept;
     void releaseSentNotes(int offset) noexcept;
@@ -87,6 +98,11 @@ private:
     Session model;
     SampleLibrary samples;
     Mailbox<SequenceData> sequences;
+    CommandQueue commands;
+    std::deque<EditCommand> unsentEdits;
+    std::uint32_t generation{};
+    TripleBuffer<UiSnapshot> snapshots;
+    UiSnapshot meters;
 
     std::unique_ptr<SequenceData> sequence;
     std::unique_ptr<SequenceData> oldSequence;

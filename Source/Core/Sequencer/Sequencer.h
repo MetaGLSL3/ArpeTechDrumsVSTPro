@@ -43,6 +43,8 @@ public:
     int currentPattern() const noexcept { return audible; }
     int queuedPattern() const noexcept { return queued; }
 
+    int playhead(const Bank& bank, const Song& song, double quarters,
+                 std::array<int, trackCount>& steps) const noexcept;
     int process(const Bank& bank, const Song& song, const Clock& clock, int sampleCount,
                 std::span<Event> output) noexcept;
 

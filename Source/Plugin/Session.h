@@ -12,6 +12,7 @@ struct SequenceData
     Sequencer::Bank bank{};
     Sequencer::Song song{};
     std::uint64_t seed{1};
+    std::uint32_t generation{};
 };
 
 inline constexpr int controllerCount = 128;

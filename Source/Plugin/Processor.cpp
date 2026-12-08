@@ -4,6 +4,7 @@
 #include "Ui/Editor.h"
 
 #include <algorithm>
+#include <cmath>
 #include <tuple>
 
 namespace ATD
@@ -17,6 +18,8 @@ constexpr int firstPatternNote = 60;
 constexpr double sentNoteQuarters = 0.125;
 constexpr double tailSeconds = 8.0;
 constexpr int kitFadeSamplesMargin = 8;
+constexpr double meterSeconds = 0.3;
+constexpr float loadSmoothing = 0.9f;
 
 int parameterIndex(const juce::AudioProcessor& processor, const juce::String& id)
 {
@@ -258,9 +261,8 @@ void Processor::handleController(int controller, int value) noexcept
         controllerQueue[static_cast<std::size_t>(scope.startIndex1)] = {target, static_cast<float>(value) / 127.0f};
 }
 
-std::size_t Processor::gatherEvents(const juce::MidiBuffer& input, int start, int count) noexcept
+std::size_t Processor::gatherEvents(const juce::MidiBuffer& input, int start, int count, std::size_t total) noexcept
 {
-    std::size_t total = 0;
     for (const auto metadata : input)
     {
         if (metadata.samplePosition < start || metadata.samplePosition >= start + count || metadata.numBytes < 3)
@@ -313,10 +315,10 @@ void Processor::sendNotes(int sequenced, int start, int count) noexcept
     }
 }
 
-void Processor::processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& input, int start,
-                             int count) noexcept
+void Processor::processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& input, int start, int count,
+                             std::size_t previews) noexcept
 {
-    auto total = gatherEvents(input, start, count);
+    auto total = gatherEvents(input, start, count, previews);
 
     auto sequenced = 0;
     if (running && sequence != nullptr)
@@ -342,6 +344,8 @@ void Processor::processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiB
         pads[pad] = {padAudio[pad][0].data(), padAudio[pad][1].data()};
     }
     const std::span<const Engine::TriggerEvent> events{triggers.data(), total};
+    for (const auto& event : events)
+        ++meters.padHits[static_cast<std::size_t>(event.pad)];
     voices.process(events, pads, count);
 
     Engine::OutputBuses outputs{};
@@ -355,6 +359,18 @@ void Processor::processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiB
         channel += channels;
     }
     mixer.process(events, pads, outputs, count);
+
+    const auto decay = static_cast<float>(std::exp(-count / (meterSeconds * clock.rate())));
+    for (std::size_t pad = 0; pad < pads.size(); ++pad)
+    {
+        const auto number = static_cast<int>(pad);
+        const auto gain = values.isOn(number, PadParameter::mute)
+                              ? 0.0f
+                              : juce::Decibels::decibelsToGain(values.get(number, PadParameter::level));
+        const auto peak = std::max(juce::FloatVectorOperations::findMaximum(pads[pad].left, count),
+                                   -juce::FloatVectorOperations::findMinimum(pads[pad].left, count));
+        meters.padLevels[pad] = std::max(peak * gain, meters.padLevels[pad] * decay);
+    }
     sendNotes(sequenced, start, count);
     if (running)
         clock.advance(count);
@@ -363,6 +379,7 @@ void Processor::processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiB
 void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     const juce::ScopedNoDenormals noDenormals;
+    const auto startTicks = juce::Time::getHighResolutionTicks();
     outgoing.clear();
     receiveContent(buffer.getNumSamples());
     if (releaseNotesRequested.exchange(false))
@@ -375,14 +392,69 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
     }
     updateTransport();
     updateEngine();
+    auto previews = receiveEdits();
 
     for (int start = 0; start < buffer.getNumSamples(); start += chunkSize)
-        processChunk(buffer, midi, start, juce::jmin(chunkSize, buffer.getNumSamples() - start));
+    {
+        processChunk(buffer, midi, start, juce::jmin(chunkSize, buffer.getNumSamples() - start), previews);
+        previews = 0;
+    }
 
     midi.clear();
     midi.addEvents(outgoing, 0, buffer.getNumSamples(), 0);
     voiceCount = voices.activeVoiceCount();
     shownPattern = sequencer.currentPattern();
+    publishSnapshot(buffer, startTicks);
+}
+
+std::size_t Processor::receiveEdits() noexcept
+{
+    std::size_t previews = 0;
+    for (const auto* command = commands.front(); command != nullptr; command = commands.front())
+    {
+        if (command->type == EditCommand::Type::previewPad)
+        {
+            if (command->track >= 0 && command->track < Engine::padCount && previews < triggers.size())
+                triggers[previews++] = {0, command->track, command->amount};
+        }
+        else
+        {
+            if (sequence == nullptr || command->generation > sequence->generation)
+                break;
+            if (command->generation == sequence->generation)
+                applyEdit(sequence->bank, *command);
+        }
+        commands.pop();
+    }
+    return previews;
+}
+
+void Processor::publishSnapshot(const juce::AudioBuffer<float>& buffer, juce::int64 startTicks) noexcept
+{
+    const auto count = buffer.getNumSamples();
+    if (count <= 0)
+        return;
+    const auto decay = static_cast<float>(std::exp(-count / (meterSeconds * clock.rate())));
+    for (std::size_t channel = 0; channel < meters.peak.size(); ++channel)
+    {
+        const auto index = juce::jmin(static_cast<int>(channel), buffer.getNumChannels() - 1);
+        meters.peak[channel] = std::max(buffer.getMagnitude(index, 0, count), meters.peak[channel] * decay);
+        const auto rms = buffer.getRMSLevel(index, 0, count);
+        meters.rms[channel] = std::sqrt(decay * meters.rms[channel] * meters.rms[channel] + (1.0f - decay) * rms * rms);
+    }
+
+    meters.playing = running;
+    meters.quarters = clock.quarters();
+    meters.steps.fill(-1);
+    meters.pattern = sequencer.currentPattern();
+    if (running && sequence != nullptr)
+        meters.pattern = sequencer.playhead(sequence->bank, sequence->song, meters.quarters, meters.steps);
+    meters.voices = voices.activeVoiceCount();
+
+    const auto elapsed = juce::Time::highResolutionTicksToSeconds(juce::Time::getHighResolutionTicks() - startTicks);
+    const auto load = static_cast<float>(elapsed * clock.rate() / count);
+    meters.cpuLoad = loadSmoothing * meters.cpuLoad + (1.0f - loadSmoothing) * load;
+    snapshots.write(meters);
 }
 
 void Processor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -396,8 +468,35 @@ void Processor::processBlockBypassed(juce::AudioBuffer<float>& buffer, juce::Mid
     midi.addEvents(outgoing, 0, buffer.getNumSamples(), 0);
 }
 
+void Processor::edit(const EditCommand& command)
+{
+    auto stamped = command;
+    stamped.generation = generation;
+    applyEdit(model.sequence->bank, stamped);
+    unsentEdits.push_back(stamped);
+    flushEdits();
+}
+
+bool Processor::previewPad(int pad, float velocity) noexcept
+{
+    EditCommand command;
+    command.type = EditCommand::Type::previewPad;
+    command.track = pad;
+    command.amount = velocity;
+    return commands.push(command);
+}
+
+bool Processor::flushEdits() noexcept
+{
+    while (!unsentEdits.empty() && commands.push(unsentEdits.front()))
+        unsentEdits.pop_front();
+    return unsentEdits.empty();
+}
+
 void Processor::publishSequence()
 {
+    unsentEdits.clear();
+    model.sequence->generation = ++generation;
     sequences.publish(std::make_unique<SequenceData>(*model.sequence));
 }
 
@@ -461,6 +560,7 @@ void Processor::applyPendingControllers()
 void Processor::timerCallback()
 {
     applyPendingControllers();
+    flushEdits();
     sequences.collect();
 }
 
