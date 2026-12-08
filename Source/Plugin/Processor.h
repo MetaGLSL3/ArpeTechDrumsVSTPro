@@ -47,6 +47,7 @@ public:
     SampleLibrary& library() noexcept { return samples; }
     const Session& session() const noexcept { return model; }
 
+    bool loadPreset(const juce::String& json, PresetScope scope);
     void setPattern(int index, const Sequencer::Pattern& pattern);
     void setSong(const Sequencer::Song& song);
     void edit(const EditCommand& command);

@@ -1,6 +1,7 @@
 #include "Plugin/Session.h"
 
 #include "Core/Product.h"
+#include "Plugin/Parameters.h"
 
 namespace ATD
 {
@@ -182,11 +183,14 @@ juce::var parametersToVar(const juce::AudioProcessorValueTreeState& state)
     return juce::var{object};
 }
 
-void parametersFromVar(const juce::var& value, juce::AudioProcessorValueTreeState& state)
+void parametersFromVar(const juce::var& value, juce::AudioProcessorValueTreeState& state,
+                       const ParameterFilter& accepts)
 {
     for (auto* parameter : state.processor.getParameters())
         if (auto* ranged = dynamic_cast<juce::RangedAudioParameter*>(parameter))
         {
+            if (accepts && !accepts(ranged->getParameterID()))
+                continue;
             const auto stored = value[juce::Identifier{ranged->getParameterID()}];
             const auto fallback = ranged->convertFrom0to1(ranged->getDefaultValue());
             const auto& range = ranged->getNormalisableRange();
@@ -259,7 +263,21 @@ juce::String sessionToJson(const Session& session, const juce::AudioProcessorVal
         true);
 }
 
-bool sessionFromJson(const juce::String& json, Session& session, juce::AudioProcessorValueTreeState& parameters)
+bool presetAppliesTo(const juce::String& parameter, PresetScope scope)
+{
+    using G = GlobalParameter;
+    if (parameter == parameterId(G::hostSync) || parameter == parameterId(G::fill))
+        return false;
+    if (scope == PresetScope::everything)
+        return true;
+    const auto sequencing = parameter == parameterId(G::tempo) || parameter == parameterId(G::swing) ||
+                            parameter == parameterId(G::humanize) || parameter == parameterId(G::songMode) ||
+                            parameter == parameterId(G::pattern);
+    return sequencing == (scope == PresetScope::patternOnly);
+}
+
+bool sessionFromJson(const juce::String& json, Session& session, juce::AudioProcessorValueTreeState& parameters,
+                     const ParameterFilter& accepts)
 {
     if (json.getNumBytesAsUTF8() > maximumJsonBytes || !isShallow(json))
         return false;
@@ -292,7 +310,7 @@ bool sessionFromJson(const juce::String& json, Session& session, juce::AudioProc
             session.controllers[static_cast<std::size_t>(boundedInt(fields[0], 0, controllerCount - 1, 0))] =
                 fields[1].toString();
     }
-    parametersFromVar(root["parameters"], parameters);
+    parametersFromVar(root["parameters"], parameters, accepts);
     return true;
 }
 }

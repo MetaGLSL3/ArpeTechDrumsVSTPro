@@ -18,6 +18,15 @@ struct SequenceData
 inline constexpr int controllerCount = 128;
 using ControllerMap = std::array<juce::String, controllerCount>;
 
+enum class PresetScope
+{
+    everything,
+    soundOnly,
+    patternOnly
+};
+
+bool presetAppliesTo(const juce::String& parameter, PresetScope scope);
+
 struct Session
 {
     Session();
@@ -30,6 +39,9 @@ struct Session
     double interfaceScale{1.0};
 };
 
+using ParameterFilter = std::function<bool(const juce::String&)>;
+
 juce::String sessionToJson(const Session& session, const juce::AudioProcessorValueTreeState& parameters);
-bool sessionFromJson(const juce::String& json, Session& session, juce::AudioProcessorValueTreeState& parameters);
+bool sessionFromJson(const juce::String& json, Session& session, juce::AudioProcessorValueTreeState& parameters,
+                     const ParameterFilter& accepts = {});
 }

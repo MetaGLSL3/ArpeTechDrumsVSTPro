@@ -598,6 +598,26 @@ void Processor::setStateInformation(const void* data, int sizeInBytes)
     samples.request(model.pads);
 }
 
+bool Processor::loadPreset(const juce::String& json, PresetScope scope)
+{
+    Session loaded;
+    const auto accepts = [scope](const juce::String& parameter) { return presetAppliesTo(parameter, scope); };
+    if (!sessionFromJson(json, loaded, state, accepts))
+        return false;
+
+    if (scope != PresetScope::patternOnly)
+    {
+        model.pads = loaded.pads;
+        samples.request(model.pads);
+    }
+    if (scope != PresetScope::soundOnly)
+    {
+        model.sequence = std::move(loaded.sequence);
+        publishSequence();
+    }
+    return true;
+}
+
 juce::AudioProcessorEditor* Processor::createEditor()
 {
     return new Editor(*this);
