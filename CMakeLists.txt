@@ -100,7 +100,8 @@ if(ATD_BUILD_TESTS)
     target_compile_definitions(ATDTests PRIVATE
         $<TARGET_PROPERTY:ArpeTechDrumsVSTPro,COMPILE_DEFINITIONS>
         ATD_TEST_CONTENT_DIR="${ATD_CONTENT_DIR}"
-        ATD_TEST_PRESET_DIR="${CMAKE_SOURCE_DIR}/Presets")
+        ATD_TEST_PRESET_DIR="${CMAKE_SOURCE_DIR}/Presets"
+        ATD_TEST_SNAPSHOT_DIR="${CMAKE_SOURCE_DIR}/build/snapshots")
     if(ATD_SANITIZE_ADDRESS)
         get_filename_component(ATD_COMPILER_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
         set(ATD_ASAN_RUNTIME "${ATD_COMPILER_DIR}/clang_rt.asan_dynamic-x86_64.dll")
