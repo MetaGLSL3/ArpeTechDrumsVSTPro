@@ -26,7 +26,7 @@ FetchContent_Declare(juce GIT_REPOSITORY https://github.com/juce-framework/JUCE.
 FetchContent_MakeAvailable(juce)
 
 file(GLOB_RECURSE CORE_SOURCES CONFIGURE_DEPENDS Source/Core/*.cpp)
-file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS Source/Plugin/*.cpp Source/Ui/*.cpp Source/Visual/*.cpp)
+file(GLOB_RECURSE APP_SOURCES CONFIGURE_DEPENDS Source/Plugin/*.cpp Source/Ui/*.cpp Source/Visual/*.cpp Source/Standalone/*.cpp)
 file(GLOB ASSET_FILES CONFIGURE_DEPENDS Assets/Png/*.png Assets/Svg/*.svg Assets/Shaders/*.vert Assets/Shaders/*.frag)
 list(APPEND ASSET_FILES "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/NOTICE")
 
@@ -71,6 +71,7 @@ target_compile_definitions(ArpeTechDrumsVSTPro PUBLIC
     JUCE_DIRECTSOUND=1
     JUCE_ASIO=1
     JUCE_USE_CURL=0
+    JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1
     JUCE_VST3_CAN_REPLACE_VST2=0)
 
 target_link_libraries(ArpeTechDrumsVSTPro
@@ -87,6 +88,10 @@ set(ATD_WARNINGS /W4 /WX)
 target_compile_options(ATDCore PRIVATE ${ATD_WARNINGS})
 target_compile_options(ATDSampleForge PRIVATE ${ATD_WARNINGS})
 set_source_files_properties(${APP_SOURCES} PROPERTIES COMPILE_OPTIONS "${ATD_WARNINGS}")
+set(ATD_STANDALONE_MAIN "${CMAKE_SOURCE_DIR}/Source/StandaloneApp/Main.cpp")
+target_sources(ArpeTechDrumsVSTPro_Standalone PRIVATE "${ATD_STANDALONE_MAIN}")
+set_source_files_properties("${ATD_STANDALONE_MAIN}" TARGET_DIRECTORY ArpeTechDrumsVSTPro_Standalone
+    PROPERTIES COMPILE_OPTIONS "${ATD_WARNINGS}")
 
 option(ATD_BUILD_TESTS "Build tests" ON)
 if(ATD_BUILD_TESTS)

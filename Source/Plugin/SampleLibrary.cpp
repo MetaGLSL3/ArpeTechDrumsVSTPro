@@ -57,6 +57,12 @@ void SampleLibrary::setContentDirectory(const juce::File& directory)
     ++requestedGeneration;
 }
 
+juce::File SampleLibrary::contentRoot() const
+{
+    const juce::ScopedLock lock{requestLock};
+    return contentDirectory;
+}
+
 juce::File SampleLibrary::resolve(const juce::String& reference) const
 {
     if (reference.isEmpty())

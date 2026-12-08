@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Core/Engine/Mixer.h"
+#include "Core/Sequencer/MidiClock.h"
 #include "Core/Sequencer/Sequencer.h"
 #include "Plugin/EditCommand.h"
 #include "Plugin/Parameters.h"
@@ -67,6 +68,17 @@ public:
     void setMidiOutput(bool enabled);
     void setPlaying(bool shouldPlay) noexcept { playRequested = shouldPlay; }
     void panic() noexcept { panicRequested = true; }
+    void stopSequencing() noexcept { sequencingStopped = true; }
+    void setClockOutput(bool enabled) noexcept { clockOutput = enabled; }
+    void setClockInput(bool enabled) noexcept { clockInput = enabled; }
+    bool sendsClock() const noexcept { return clockOutput.load(); }
+    bool followsClock() const noexcept { return clockInput.load(); }
+    juce::String fingerprint() const;
+    bool hasUnsavedChanges() const { return fingerprint() != savedFingerprint; }
+    void markSaved() { savedFingerprint = fingerprint(); }
+    void markUnsaved() { savedFingerprint.clear(); }
+    void setConfirmsDiscard(bool enabled) noexcept { confirmsDiscard = enabled; }
+    bool needsDiscardConfirmation() const { return confirmsDiscard && hasUnsavedChanges(); }
     void learnController(const juce::String& parameter);
     void applyPendingControllers();
     std::vector<std::uint8_t> exportMidi(bool wholeSong) const;
@@ -94,6 +106,8 @@ private:
     void publishSnapshot(const juce::AudioBuffer<float>& buffer, juce::int64 startTicks) noexcept;
     void updateEngine() noexcept;
     void updateTransport() noexcept;
+    bool followClock(const juce::MidiBuffer& input, int sampleCount) noexcept;
+    void sendClock(int start, int count) noexcept;
     void changePattern(int index) noexcept;
     void processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiBuffer& input, int start, int count,
                       std::size_t previews) noexcept;
@@ -134,6 +148,16 @@ private:
     juce::MidiBuffer outgoing;
 
     bool running{};
+    bool sequencingStopped{};
+    bool clockSending{};
+    bool clockFollowing{};
+    Sequencer::ClockGenerator clockGenerator;
+    Sequencer::ClockFollower clockFollower;
+    std::int64_t receivedSamples{};
+    std::atomic<bool> clockOutput{false};
+    std::atomic<bool> clockInput{false};
+    juce::String savedFingerprint;
+    bool confirmsDiscard{};
     int lastPatternParameter{-1};
     std::atomic<bool> playRequested{false};
     std::atomic<bool> panicRequested{false};

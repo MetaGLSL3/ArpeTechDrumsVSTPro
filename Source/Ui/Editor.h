@@ -45,6 +45,9 @@ public:
     void reloadAll();
     void refresh();
     bool handleKey(const juce::KeyPress& key);
+    void guardDiscard(std::function<void()> action);
+
+    std::function<void(std::function<void()>)> askToDiscard;
 
     PadEditor& pads() noexcept { return padEditor; }
     StepView& sequencer() noexcept { return stepView; }

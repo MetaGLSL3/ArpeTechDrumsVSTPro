@@ -21,6 +21,7 @@ constexpr double tailSeconds = 8.0;
 constexpr int kitFadeSamplesMargin = 8;
 constexpr double meterSeconds = 0.3;
 constexpr float loadSmoothing = 0.9f;
+constexpr double clockDriftQuarters = 0.125;
 
 int parameterIndex(const juce::AudioProcessor& processor, const juce::String& id)
 {
@@ -44,13 +45,14 @@ juce::AudioProcessor::BusesProperties Processor::makeBuses()
 Processor::Processor()
     : AudioProcessor(makeBuses()),
       state(*this, nullptr, "ArpeTechDrums",
-            createParameterLayout(juce::PluginHostType::getPluginLoadedAs() == wrapperType_Standalone)),
+            createParameterLayout(wrapperType == wrapperType_Standalone)),
       values(state)
 {
     outgoing.ensureSize(outgoingMidiBytes);
     publishControllers();
     publishSequence();
     samples.request(model.pads);
+    markSaved();
 }
 
 Processor::~Processor()
@@ -64,6 +66,10 @@ void Processor::prepareToPlay(double sampleRate, int)
     mixer.prepare(static_cast<float>(sampleRate));
     clock.prepare(sampleRate);
     running = false;
+    sequencingStopped = false;
+    clockSending = false;
+    clockFollower.reset();
+    receivedSamples = 0;
     samples.start();
     samples.waitUntilIdle(loadTimeoutMilliseconds);
     startTimerHz(timerRate);
@@ -185,7 +191,7 @@ void Processor::updateTransport() noexcept
     auto jumped = false;
     auto synced = false;
 
-    if (values.isOn(GlobalParameter::hostSync))
+    if (!clockFollowing && values.isOn(GlobalParameter::hostSync))
         if (auto* head = getPlayHead())
             if (const auto position = head->getPosition())
             {
@@ -197,13 +203,31 @@ void Processor::updateTransport() noexcept
                     jumped = clock.followHost(position->getPpqPosition().orFallback(0.0), bpm);
             }
 
-    if (!synced)
+    if (clockFollowing)
+    {
+        const auto tempo = clockFollower.tempo();
+        clock.setTempo(tempo > 0.0 ? tempo : static_cast<double>(values.get(GlobalParameter::tempo)));
+        running = clockFollower.isRunning();
+        if (clockFollower.takeStart() || (running && !wasRunning))
+        {
+            clock.setPosition(clockFollower.quarters());
+            jumped = wasRunning;
+        }
+        else if (running && std::abs(clock.quarters() - clockFollower.quarters()) > clockDriftQuarters)
+        {
+            clock.setPosition(clockFollower.quarters());
+            jumped = true;
+        }
+    }
+    else if (!synced)
     {
         clock.setTempo(values.get(GlobalParameter::tempo));
         running = playRequested.load();
         if (running && !wasRunning)
             clock.setPosition(0.0);
     }
+    if (jumped || (running && !wasRunning))
+        clockGenerator.locate(clock.quarters());
 
     if (running != wasRunning)
         sequencer.commitQueued();
@@ -224,6 +248,39 @@ void Processor::updateTransport() noexcept
         lastPatternParameter = selected;
         changePattern(selected);
     }
+}
+
+bool Processor::followClock(const juce::MidiBuffer& input, int sampleCount) noexcept
+{
+    const auto following = clockInput.load();
+    if (following)
+        for (const auto metadata : input)
+            if (metadata.numBytes == 1)
+                clockFollower.receive(metadata.data[0], receivedSamples + metadata.samplePosition, clock.rate());
+    receivedSamples += sampleCount;
+    if (!following)
+        clockFollower.reset();
+    return following;
+}
+
+void Processor::sendClock(int start, int count) noexcept
+{
+    const auto active = running && clockOutput.load();
+    if (active != clockSending)
+    {
+        clockSending = active;
+        const auto status = active ? Sequencer::clockStart : Sequencer::clockStop;
+        outgoing.addEvent(&status, 1, start);
+        if (active)
+            clockGenerator.locate(clock.quarters());
+    }
+    if (active)
+        clockGenerator.process(clock.quarters(), clock.samplesPerQuarter(), count,
+                               [this, start](int offset)
+                               {
+                                   const auto status = Sequencer::clockTick;
+                                   outgoing.addEvent(&status, 1, start + offset);
+                               });
 }
 
 void Processor::changePattern(int index) noexcept
@@ -322,7 +379,7 @@ void Processor::processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiB
     auto total = gatherEvents(input, start, count, previews);
 
     auto sequenced = 0;
-    if (running && sequence != nullptr)
+    if (running && !sequencingStopped && sequence != nullptr)
     {
         sequencer.setSettings(sequencerSettings());
         sequencer.setSongMode(values.isOn(GlobalParameter::songMode));
@@ -373,6 +430,7 @@ void Processor::processChunk(juce::AudioBuffer<float>& buffer, const juce::MidiB
         meters.padLevels[pad] = std::max(peak * gain, meters.padLevels[pad] * decay);
     }
     sendNotes(sequenced, start, count);
+    sendClock(start, count);
     if (running)
         clock.advance(count);
 }
@@ -391,6 +449,7 @@ void Processor::processBlock(juce::AudioBuffer<float>& buffer, juce::MidiBuffer&
         mixer.reset();
         releaseSentNotes(0);
     }
+    clockFollowing = followClock(midi, buffer.getNumSamples());
     updateTransport();
     updateEngine();
     auto previews = receiveEdits();
@@ -618,7 +677,25 @@ bool Processor::loadPreset(const juce::String& json, PresetScope scope)
         publishSequence();
     }
     ++revision;
+    if (scope == PresetScope::everything)
+        markSaved();
+    else
+        markUnsaved();
     return true;
+}
+
+juce::String Processor::fingerprint() const
+{
+    auto root = juce::JSON::parse(sessionToJson(model, state));
+    auto* object = root.getDynamicObject();
+    if (object == nullptr)
+        return {};
+    for (const auto* local : {"midiOutput", "quantize", "interfaceScale", "controllers", "lockedPads"})
+        object->removeProperty(local);
+    if (auto* parameters = root["parameters"].getDynamicObject())
+        for (const auto parameter : {GlobalParameter::pattern, GlobalParameter::hostSync, GlobalParameter::fill})
+            parameters->removeProperty(parameterId(parameter));
+    return juce::JSON::toString(root, true);
 }
 
 PresetManager& Processor::presets()

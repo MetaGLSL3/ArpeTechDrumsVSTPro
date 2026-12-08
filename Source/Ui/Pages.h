@@ -5,6 +5,8 @@
 
 namespace ATD
 {
+using DiscardGuard = std::function<void(std::function<void()>)>;
+
 class Header final : public View
 {
 public:
@@ -13,6 +15,7 @@ public:
     std::function<void()> onBrowse;
     std::function<void()> onAbout;
     std::function<void()> onPresetChanged;
+    DiscardGuard guard = [](const std::function<void()>& action) { action(); };
 
     void update(const UiSnapshot& snapshot) override;
     void reload() override;
@@ -46,6 +49,7 @@ public:
 
     std::function<void()> onClose;
     std::function<void()> onPresetChanged;
+    DiscardGuard guard = [](const std::function<void()>& action) { action(); };
 
     void reload() override;
     void paint(juce::Graphics& graphics) override;

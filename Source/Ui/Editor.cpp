@@ -57,6 +57,24 @@ EditorContent::EditorContent(Processor& owner)
             padEditor.load(file.getFullPathName());
         };
     }
+    askToDiscard = [this](std::function<void()> action)
+    {
+        juce::AlertWindow::showAsync(
+            juce::MessageBoxOptions{}
+                .withTitle("Unsaved changes")
+                .withMessage("Discard the changes made to the current sound and patterns?")
+                .withButton("Discard", 1)
+                .withButton("Cancel", 0)
+                .withAssociatedComponent(this),
+            [safe = juce::Component::SafePointer<EditorContent>{this}, action](int result)
+            {
+                if (safe != nullptr && result == 1)
+                    action();
+            });
+    };
+    const auto guard = [this](std::function<void()> action) { guardDiscard(std::move(action)); };
+    header.guard = guard;
+    browser.guard = guard;
     stepView.onTrackSelected = [this](int pad) { selectPad(pad); };
     header.onBrowse = [this] { showPage(Page::browser); };
     header.onAbout = [this] { showPage(Page::about); };
@@ -256,11 +274,24 @@ bool EditorContent::handleKey(const juce::KeyPress& key)
     }
     if (key.isKeyCode(juce::KeyPress::leftKey) || key.isKeyCode(juce::KeyPress::rightKey))
     {
-        if (processor.presets().loadNext(key.isKeyCode(juce::KeyPress::rightKey) ? 1 : -1))
-            reloadAll();
+        const auto direction = key.isKeyCode(juce::KeyPress::rightKey) ? 1 : -1;
+        guardDiscard(
+            [this, direction]
+            {
+                if (processor.presets().loadNext(direction))
+                    reloadAll();
+            });
         return true;
     }
     return false;
+}
+
+void EditorContent::guardDiscard(std::function<void()> action)
+{
+    if (processor.needsDiscardConfirmation())
+        askToDiscard(std::move(action));
+    else
+        action();
 }
 
 void EditorContent::paint(juce::Graphics& graphics)

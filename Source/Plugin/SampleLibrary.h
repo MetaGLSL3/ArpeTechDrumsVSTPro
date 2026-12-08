@@ -41,6 +41,7 @@ public:
     static juce::File defaultContentDirectory();
 
     void setContentDirectory(const juce::File& directory);
+    juce::File contentRoot() const;
     juce::File resolve(const juce::String& reference) const;
     void request(const PadSources& sources);
     void start();
@@ -54,7 +55,7 @@ private:
     std::shared_ptr<const Engine::Sample> read(const juce::File& file);
 
     juce::AudioFormatManager formats;
-    juce::CriticalSection requestLock;
+    mutable juce::CriticalSection requestLock;
     PadSources requested;
     juce::File contentDirectory;
     std::atomic<int> requestedGeneration{0};

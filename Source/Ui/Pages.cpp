@@ -58,8 +58,12 @@ Header::Header(Processor& owner) : processor(owner)
 
 void Header::stepPreset(int direction)
 {
-    if (processor.presets().loadNext(direction) && onPresetChanged)
-        onPresetChanged();
+    guard(
+        [this, direction]
+        {
+            if (processor.presets().loadNext(direction) && onPresetChanged)
+                onPresetChanged();
+        });
 }
 
 void Header::reload()
@@ -138,9 +142,13 @@ PresetBrowser::PresetBrowser(Processor& owner) : processor(owner)
     save.onClick = [this] { savePreset(); };
     initialise.onClick = [this]
     {
-        processor.presets().loadInit();
-        if (onPresetChanged)
-            onPresetChanged();
+        guard(
+            [this]
+            {
+                processor.presets().loadInit();
+                if (onPresetChanged)
+                    onPresetChanged();
+            });
     };
     close.onClick = [this]
     {
@@ -213,9 +221,14 @@ void PresetBrowser::loadRow(int row)
     if (row < 0 || row >= getNumRows())
         return;
     const auto chosen = static_cast<PresetScope>(juce::jmax(0, scope.getSelectedId() - 1));
-    if (processor.presets().load(results[static_cast<std::size_t>(row)], chosen) && onPresetChanged)
-        onPresetChanged();
-    list.repaint();
+    const auto index = results[static_cast<std::size_t>(row)];
+    guard(
+        [this, index, chosen]
+        {
+            if (processor.presets().load(index, chosen) && onPresetChanged)
+                onPresetChanged();
+            list.repaint();
+        });
 }
 
 void PresetBrowser::toggleFavourite()

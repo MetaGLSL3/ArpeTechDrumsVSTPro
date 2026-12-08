@@ -192,6 +192,7 @@ bool PresetManager::save(const juce::String& name, const juce::String& category,
     const auto file = userRoot.getChildFile(fileName + presetExtension);
     if (!file.replaceWithText(juce::JSON::toString(root, true)))
         return false;
+    processor.markSaved();
     scan();
     for (std::size_t i = 0; i < entries.size(); ++i)
         if (entries[i].file == file)
