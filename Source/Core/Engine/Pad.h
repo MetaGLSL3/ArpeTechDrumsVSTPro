@@ -3,6 +3,7 @@
 #include "Core/Forge/Catalog.h"
 
 #include <array>
+#include <cstdint>
 #include <string_view>
 #include <vector>
 
@@ -25,6 +26,25 @@ struct Layer
     const Sample* sample{};
     float gain{1.0f};
     float tuneSemitones{};
+};
+
+struct StepLocks
+{
+    static constexpr std::uint8_t pitchBit = 1;
+    static constexpr std::uint8_t decayBit = 2;
+    static constexpr std::uint8_t cutoffBit = 4;
+    static constexpr std::uint8_t panBit = 8;
+    static constexpr std::uint8_t startBit = 16;
+
+    std::uint8_t mask{};
+    float pitchSemitones{};
+    float decaySeconds{};
+    float cutoff{};
+    float pan{};
+    float startFraction{};
+
+    bool has(std::uint8_t bit) const noexcept { return (mask & bit) != 0; }
+    bool operator==(const StepLocks&) const = default;
 };
 
 enum class PadFilter

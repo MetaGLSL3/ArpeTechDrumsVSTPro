@@ -33,6 +33,26 @@ Dsp::FilterMode filterMode(PadFilter filter) noexcept
         default: return Dsp::FilterMode::lowPass;
     }
 }
+
+PadSettings applyLocks(PadSettings settings, const StepLocks& locks) noexcept
+{
+    if (locks.has(StepLocks::pitchBit))
+        settings.tuneSemitones += locks.pitchSemitones;
+    if (locks.has(StepLocks::decayBit))
+    {
+        settings.holdSeconds = 0.0f;
+        settings.decaySeconds = locks.decaySeconds;
+    }
+    if (locks.has(StepLocks::cutoffBit))
+    {
+        settings.cutoff = locks.cutoff;
+        if (settings.filter == PadFilter::off)
+            settings.filter = PadFilter::lowPass;
+    }
+    if (locks.has(StepLocks::startBit))
+        settings.startFraction = locks.startFraction;
+    return settings;
+}
 }
 
 void AntialiasedSaturator::set(float amount) noexcept
@@ -61,8 +81,13 @@ void AntialiasedSaturator::reset() noexcept
     previousIntegral = 0.0f;
 }
 
-void Voice::start(const PadSettings& settings, int padIndex, float velocity, float outputRate) noexcept
+void Voice::start(const PadSettings& pad, int padIndex, float velocity, float outputRate,
+                  const StepLocks& locks) noexcept
 {
+    const auto settings = applyLocks(pad, locks);
+    const auto pan = locks.has(StepLocks::panBit) ? std::clamp(locks.pan, -1.0f, 1.0f) : 0.0f;
+    leftBalance = std::min(1.0f, 1.0f - pan);
+    rightBalance = std::min(1.0f, 1.0f + pan);
     const auto strength = std::clamp(velocity, 0.0f, 1.0f);
     const auto softness = strength - 1.0f;
     padNumber = padIndex;
@@ -158,7 +183,7 @@ Dsp::StereoSample Voice::next() noexcept
 
     const auto left = shapeChannel(channels[0], sum.left);
     const auto right = stereo ? shapeChannel(channels[1], sum.right) : left;
-    return {left * amplitude, right * amplitude};
+    return {left * amplitude * leftBalance, right * amplitude * rightBalance};
 }
 
 void Voice::fadeOut(int samples) noexcept

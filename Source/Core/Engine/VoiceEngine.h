@@ -12,6 +12,7 @@ struct TriggerEvent
     int offset{};
     int pad{};
     float velocity{1.0f};
+    StepLocks locks{};
 };
 
 struct StereoBuffer

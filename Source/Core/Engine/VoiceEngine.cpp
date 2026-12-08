@@ -66,7 +66,7 @@ void VoiceEngine::trigger(const TriggerEvent& event) noexcept
     choke(settings.chokeGroup);
     makeRoom();
     auto& voice = freeSlot();
-    voice.start(settings, event.pad, event.velocity, sampleRate);
+    voice.start(settings, event.pad, event.velocity, sampleRate, event.locks);
     order[static_cast<std::size_t>(&voice - voices.data())] = ++triggerCounter;
 }
 

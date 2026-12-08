@@ -26,7 +26,8 @@ private:
 class Voice
 {
 public:
-    void start(const PadSettings& settings, int padIndex, float velocity, float outputRate) noexcept;
+    void start(const PadSettings& settings, int padIndex, float velocity, float outputRate,
+               const StepLocks& locks = {}) noexcept;
     Dsp::StereoSample next() noexcept;
     void fadeOut(int samples) noexcept;
     void stop() noexcept { active = false; }
@@ -67,6 +68,8 @@ private:
     bool crushed{};
     float velocityGain{1.0f};
     float level{};
+    float leftBalance{1.0f};
+    float rightBalance{1.0f};
     int padNumber{};
     int group{};
     int age{};
